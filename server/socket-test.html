@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Socket test</title>
+</head>
+<body>
+  <h3>SupportFlow socket test</h3>
+  <input id="token" placeholder="Paste token" size="60"><br><br>
+  <input id="ticketId" placeholder="Paste ticket id" size="60"><br><br>
+  <button onclick="connect()">Connect and join ticket</button>
+  <pre id="log"></pre>
+
+  <script src="http://localhost:5000/socket.io/socket.io.js"></script>
+  <script>
+    let socket;
+
+    function log(text) {
+      document.getElementById("log").textContent += text + "\n";
+    }
+
+    function connect() {
+      const token = document.getElementById("token").value.trim();
+      const ticketId = document.getElementById("ticketId").value.trim();
+
+      if (socket) socket.disconnect(); // avoid duplicate connections
+
+      socket = io("http://localhost:5000", { auth: { token } });
+
+      socket.on("connect", () => {
+        log("Connected");
+        socket.emit("joinTicket", ticketId, (res) => log("Join: " + JSON.stringify(res)));
+      });
+
+      socket.on("connect_error", (err) => log("Connection error: " + err.message));
+
+      socket.on("newComment", (c) => {
+        log("New comment from " + c.sender.name + " (" + c.sender.role + "): " + c.message);
+      });
+
+      socket.on("ticketUpdated", (t) => log("Ticket updated: status = " + t.status));
+    }
+  </script>
+</body>
+</html>

@@ -113,6 +113,18 @@ async function updateTicket(req, res) {
 
     await ticket.save();
 
+       
+
+    // NEW: tell everyone watching this ticket
+    const io = req.app.get("io");
+    io.to(`ticket:${ticket._id}`).emit("ticketUpdated", {
+      id: ticket._id,
+      status: ticket.status,
+      assignedTo: ticket.assignedTo,
+    });
+
+    res.status(200).json({ message: "Ticket updated", ticket });
+
     res.status(200).json({ message: "Ticket updated", ticket });
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });

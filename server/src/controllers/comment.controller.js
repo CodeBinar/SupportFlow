@@ -43,7 +43,15 @@ async function addComment(req, res) {
       message,
     });
 
-    await comment.populate("sender", "name role");
+   
+
+        await comment.populate("sender", "name role");
+
+    // NEW: push the comment to everyone in this ticket's room
+    const io = req.app.get("io");
+    io.to(`ticket:${ticket._id}`).emit("newComment", comment.toJSON());
+
+    res.status(201).json({ message: "Comment added", comment });
 
     res.status(201).json({ message: "Comment added", comment });
   } catch (error) {
