@@ -40,4 +40,7 @@ const ticketSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+ticketSchema.index({ createdBy: 1, createdAt: -1 }); // fast "my tickets, newest first"
+ticketSchema.index({ status: 1, priority: 1 }); // fast filtering and dashboard counts
+
 module.exports = mongoose.model("Ticket", ticketSchema);

@@ -26,17 +26,68 @@ async function createTicket(req, res) {
 
 async function getTickets(req, res) {
   try {
-    let filter = {};
-    if (req.user.role === "customer") {
-      filter = { createdBy: req.user.id };
+    const { status, priority, category, search } = req.query;
+
+    // page and limit, with safe defaults (limit can never be above 50)
+    const page = Math.max(parseInt(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 50);
+
+    // reject filter values we don't recognise
+    const allowed = {
+      status: ["open", "in_progress", "resolved"],
+      priority: ["low", "medium", "high"],
+      category: ["billing", "technical", "account", "other"],
+    };
+    if (status && !allowed.status.includes(status)) {
+      return res.status(400).json({ message: "Invalid status filter" });
+    }
+    if (priority && !allowed.priority.includes(priority)) {
+      return res.status(400).json({ message: "Invalid priority filter" });
+    }
+    if (category && !allowed.category.includes(category)) {
+      return res.status(400).json({ message: "Invalid category filter" });
     }
 
-    const tickets = await Ticket.find(filter)
-      .populate("createdBy", "name email")
-      .populate("assignedTo", "name email")
-      .sort({ createdAt: -1 });
+    // build the filter step by step
+    const filter = {};
 
-    res.status(200).json({ count: tickets.length, tickets });
+    // customers only see their own tickets (the permission rule stays)
+    if (req.user.role === "customer") {
+      filter.createdBy = req.user.id;
+    }
+
+    if (status) filter.status = status;
+    if (priority) filter.priority = priority;
+    if (category) filter.category = category;
+
+    if (search) {
+      // escape special characters so the search text is treated as plain text
+      const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      filter.$or = [
+        { title: { $regex: safeSearch, $options: "i" } }, // "i" = ignore upper/lower case
+        { description: { $regex: safeSearch, $options: "i" } },
+      ];
+    }
+
+    // get one page of tickets and the total count at the same time
+    const [tickets, total] = await Promise.all([
+      Ticket.find(filter)
+        .populate("createdBy", "name email")
+        .populate("assignedTo", "name email")
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit) // skip the tickets from earlier pages
+        .limit(limit),
+      Ticket.countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      count: tickets.length,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      tickets,
+    });
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
   }
