@@ -1,10 +1,11 @@
+const { loginLimiter } = require("../middleware/rateLimit.middleware");
 const express = require("express");
 const router = express.Router();
 const authController = require("../controllers/auth.controller");
 const { protect, authorizeRoles } = require("../middleware/auth.middleware");
 
 router.post("/register", authController.registerUser);
-router.post("/login", authController.loginUser);
+router.post("/login", loginLimiter, authController.loginUser);
 
 // test routes
 router.get("/me", protect, (req, res) => {

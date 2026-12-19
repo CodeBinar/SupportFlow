@@ -11,7 +11,9 @@ const PORT = process.env.PORT || 5000;
 const httpServer = http.createServer(app);
 
 // attach Socket.IO to the same server
-const io = new Server(httpServer, { cors: { origin: "*" } });
+const io = new Server(httpServer, {
+  cors: { origin: process.env.CLIENT_URL || "http://localhost:5173" },
+});
 
 setupSocket(io);
 app.set("io", io); // lets controllers use it with req.app.get("io")
