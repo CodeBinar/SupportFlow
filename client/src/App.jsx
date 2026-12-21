@@ -4,6 +4,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Tickets from "./pages/Tickets";
 import NewTicket from "./pages/NewTicket";
+import TicketDetail from "./pages/TicketDetail";
 
 export default function App() {
   return (
@@ -25,6 +26,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <Tickets />
+          </ProtectedRoute>
+        }
+      />
+       <Route
+        path="/tickets/:id"
+        element={
+          <ProtectedRoute>
+            <TicketDetail />
           </ProtectedRoute>
         }
       />

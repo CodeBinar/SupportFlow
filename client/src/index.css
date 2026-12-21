@@ -90,3 +90,23 @@ button:disabled { background: #9ca3af; cursor: not-allowed; }
 .form-page { max-width: 520px; }
 .form-page form { display: flex; flex-direction: column; gap: 6px; background: white; padding: 20px; border-radius: 8px; }
 .form-page label { font-size: 13px; color: #444; margin-top: 8px; }
+
+.ticket-card { background: white; padding: 16px 20px; border-radius: 8px; margin: 12px 0 20px; }
+.meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.meta small { color: #666; }
+.live-on { color: #166534; }
+.live-off { color: #9ca3af; }
+
+.staff-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eee; }
+.staff-controls label { font-size: 13px; color: #444; }
+
+.chat { display: flex; flex-direction: column; gap: 8px; background: white; padding: 14px; border-radius: 8px; max-height: 380px; overflow-y: auto; }
+.bubble { max-width: 75%; padding: 8px 12px; border-radius: 12px; }
+.bubble p { margin: 2px 0 0; }
+.bubble small { color: #555; font-size: 12px; }
+.bubble.theirs { align-self: flex-start; background: #f3f4f6; }
+.bubble.mine { align-self: flex-end; background: #dbeafe; }
+.empty { color: #888; }
+
+.chat-form { display: flex; gap: 8px; margin-top: 12px; }
+.chat-form input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; }
