@@ -1,13 +1,36 @@
 const mongoose = require("mongoose");
 const Ticket = require("../models/ticket.model");
 const User = require("../models/user.model");
+const aiService = require("../services/ai.service");
+
+// runs after the response was sent, so the customer never waits for the AI
+async function runTriage(ticketId, title, description) {
+  try {
+    const result = await aiService.triageTicket(title, description);
+    if (!result) {
+      console.log("AI triage skipped: AI_API_KEY is not set");
+      return;
+    }
+
+    await Ticket.findByIdAndUpdate(ticketId, {
+      aiCategory: result.category,
+      aiPriority: result.priority,
+      aiReason: result.reason,
+    });
+    console.log("AI triage saved:", result.category, result.priority);
+  } catch (error) {
+    console.error("AI triage failed:", error.message);
+  }
+}
 
 async function createTicket(req, res) {
   try {
     const { title, description, category, priority } = req.body;
 
     if (!title || !description) {
-      return res.status(400).json({ message: "Title and description are required" });
+      return res
+        .status(400)
+        .json({ message: "Title and description are required" });
     }
 
     const ticket = await Ticket.create({
@@ -19,6 +42,8 @@ async function createTicket(req, res) {
     });
 
     res.status(201).json({ message: "Ticket created", ticket });
+
+    runTriage(ticket._id, title, description); // no await on purpose
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
   }
@@ -112,7 +137,10 @@ async function getTicketById(req, res) {
     }
 
     // a customer can only open their own ticket
-    if (req.user.role === "customer" && ticket.createdBy._id.toString() !== req.user.id) {
+    if (
+      req.user.role === "customer" &&
+      ticket.createdBy._id.toString() !== req.user.id
+    ) {
       return res.status(403).json({ message: "You do not have permission" });
     }
 
@@ -133,7 +161,9 @@ async function updateTicket(req, res) {
     }
 
     if (!status && !assignedTo) {
-      return res.status(400).json({ message: "Send a status or assignedTo to update" });
+      return res
+        .status(400)
+        .json({ message: "Send a status or assignedTo to update" });
     }
 
     const ticket = await Ticket.findById(id);
@@ -157,14 +187,16 @@ async function updateTicket(req, res) {
       // the ticket can only be assigned to an agent or admin, never a customer
       const staffUser = await User.findById(assignedTo);
       if (!staffUser || staffUser.role === "customer") {
-        return res.status(400).json({ message: "Ticket can only be assigned to an agent or admin" });
+        return res
+          .status(400)
+          .json({
+            message: "Ticket can only be assigned to an agent or admin",
+          });
       }
       ticket.assignedTo = staffUser._id;
     }
 
     await ticket.save();
-
-       
 
     // NEW: tell everyone watching this ticket
     const io = req.app.get("io");

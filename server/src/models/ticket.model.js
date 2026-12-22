@@ -36,6 +36,17 @@ const ticketSchema = new mongoose.Schema(
       ref: "User",
       default: null, // nobody is assigned at first
     },
+        aiCategory: {
+      type: String,
+      enum: ["billing", "technical", "account", "other"],
+    },
+    aiPriority: {
+      type: String,
+      enum: ["low", "medium", "high"],
+    },
+    aiReason: {
+      type: String,
+    },
   },
   { timestamps: true }
 );

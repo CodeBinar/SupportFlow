@@ -5,8 +5,9 @@
   "main": "server.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "nodemon server.js",
-    "seed:admin": "node src/scripts/createAdmin.js"
+    
+    "seed:admin": "node src/scripts/createAdmin.js",
+    "dev": "npx kill-port 5000 && nodemon server.js"
   },
   "keywords": [],
   "author": "",
