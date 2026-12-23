@@ -154,16 +154,14 @@ async function getTicketById(req, res) {
 async function updateTicket(req, res) {
   try {
     const { id } = req.params;
-    const { status, assignedTo } = req.body;
+    const { status, assignedTo, category, priority } = req.body;
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({ message: "Invalid ticket id" });
     }
 
-    if (!status && !assignedTo) {
-      return res
-        .status(400)
-        .json({ message: "Send a status or assignedTo to update" });
+    if (!status && !assignedTo && !category && !priority) {
+      return res.status(400).json({ message: "Send something to update" });
     }
 
     const ticket = await Ticket.findById(id);
@@ -172,11 +170,24 @@ async function updateTicket(req, res) {
     }
 
     if (status) {
-      const allowedStatuses = ["open", "in_progress", "resolved"];
-      if (!allowedStatuses.includes(status)) {
+      if (!["open", "in_progress", "resolved"].includes(status)) {
         return res.status(400).json({ message: "Invalid status" });
       }
       ticket.status = status;
+    }
+
+    if (category) {
+      if (!["billing", "technical", "account", "other"].includes(category)) {
+        return res.status(400).json({ message: "Invalid category" });
+      }
+      ticket.category = category;
+    }
+
+    if (priority) {
+      if (!["low", "medium", "high"].includes(priority)) {
+        return res.status(400).json({ message: "Invalid priority" });
+      }
+      ticket.priority = priority;
     }
 
     if (assignedTo) {
@@ -187,26 +198,20 @@ async function updateTicket(req, res) {
       // the ticket can only be assigned to an agent or admin, never a customer
       const staffUser = await User.findById(assignedTo);
       if (!staffUser || staffUser.role === "customer") {
-        return res
-          .status(400)
-          .json({
-            message: "Ticket can only be assigned to an agent or admin",
-          });
+        return res.status(400).json({ message: "Ticket can only be assigned to an agent or admin" });
       }
       ticket.assignedTo = staffUser._id;
     }
 
     await ticket.save();
 
-    // NEW: tell everyone watching this ticket
+    // tell everyone watching this ticket
     const io = req.app.get("io");
     io.to(`ticket:${ticket._id}`).emit("ticketUpdated", {
       id: ticket._id,
       status: ticket.status,
       assignedTo: ticket.assignedTo,
     });
-
-    res.status(200).json({ message: "Ticket updated", ticket });
 
     res.status(200).json({ message: "Ticket updated", ticket });
   } catch (error) {
