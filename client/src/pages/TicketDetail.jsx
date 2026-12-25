@@ -19,6 +19,7 @@ export default function TicketDetail() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [live, setLive] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const bottomRef = useRef(null);
 
   async function loadTicket() {
@@ -33,32 +34,22 @@ export default function TicketDetail() {
   // adds a comment only if we don't already have it (it can arrive twice)
   function addComment(comment) {
     setComments((current) =>
-      current.some((c) => c._id === comment._id)
-        ? current
-        : [...current, comment],
+      current.some((c) => c._id === comment._id) ? current : [...current, comment]
     );
   }
 
   // load the ticket, its comments, and the agent list (staff only)
   useEffect(() => {
     loadTicket();
-    api
-      .get(`/tickets/${id}/comments`)
-      .then((res) => setComments(res.data.comments))
-      .catch(() => {});
+    api.get(`/tickets/${id}/comments`).then((res) => setComments(res.data.comments)).catch(() => {});
     if (isStaff) {
-      api
-        .get("/users/agents")
-        .then((res) => setAgents(res.data.agents))
-        .catch(() => {});
+      api.get("/users/agents").then((res) => setAgents(res.data.agents)).catch(() => {});
     }
   }, [id]);
 
   // real-time connection
   useEffect(() => {
-    const socket = io(SOCKET_URL, {
-      auth: { token: localStorage.getItem("token") },
-    });
+    const socket = io(SOCKET_URL, { auth: { token: localStorage.getItem("token") } });
 
     socket.on("connect", () => {
       socket.emit("joinTicket", id, (res) => setLive(res.ok));
@@ -100,6 +91,20 @@ export default function TicketDetail() {
     }
   }
 
+  // asks the AI for a draft and puts it in the reply box, so the agent can edit it
+  async function handleSuggestReply() {
+    setError("");
+    setSuggesting(true);
+    try {
+      const res = await api.post(`/tickets/${id}/ai/suggest-reply`);
+      setMessage(res.data.reply);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not get a suggestion");
+    } finally {
+      setSuggesting(false);
+    }
+  }
+
   if (error && !ticket) {
     return (
       <>
@@ -116,9 +121,7 @@ export default function TicketDetail() {
     return (
       <>
         <Navbar />
-        <div className="page">
-          <p>Loading...</p>
-        </div>
+        <div className="page"><p>Loading...</p></div>
       </>
     );
   }
@@ -132,34 +135,21 @@ export default function TicketDetail() {
         <div className="ticket-card">
           <div className="page-header">
             <h2>{ticket.title}</h2>
-            <small className={live ? "live-on" : "live-off"}>
-              {live ? "Live" : "Offline"}
-            </small>
+            <small className={live ? "live-on" : "live-off"}>{live ? "Live" : "Offline"}</small>
           </div>
           <p>{ticket.description}</p>
           <div className="meta">
-            <span className={`badge priority-${ticket.priority}`}>
-              {ticket.priority}
-            </span>
-            <span className={`badge status-${ticket.status}`}>
-              {ticket.status.replace("_", " ")}
-            </span>
+            <span className={`badge priority-${ticket.priority}`}>{ticket.priority}</span>
+            <span className={`badge status-${ticket.status}`}>{ticket.status.replace("_", " ")}</span>
             <small>{ticket.category}</small>
             <small>by {ticket.createdBy?.name}</small>
-            <small>
-              {ticket.assignedTo
-                ? `assigned to ${ticket.assignedTo.name}`
-                : "unassigned"}
-            </small>
+            <small>{ticket.assignedTo ? `assigned to ${ticket.assignedTo.name}` : "unassigned"}</small>
           </div>
 
           {isStaff && (
             <div className="staff-controls">
               <label>Status</label>
-              <select
-                value={ticket.status}
-                onChange={(e) => updateTicket({ status: e.target.value })}
-              >
+              <select value={ticket.status} onChange={(e) => updateTicket({ status: e.target.value })}>
                 <option value="open">Open</option>
                 <option value="in_progress">In progress</option>
                 <option value="resolved">Resolved</option>
@@ -170,13 +160,9 @@ export default function TicketDetail() {
                 value={ticket.assignedTo?._id || ""}
                 onChange={(e) => updateTicket({ assignedTo: e.target.value })}
               >
-                <option value="" disabled>
-                  Choose agent
-                </option>
+                <option value="" disabled>Choose agent</option>
                 {agents.map((a) => (
-                  <option key={a._id} value={a._id}>
-                    {a.name} ({a.role})
-                  </option>
+                  <option key={a._id} value={a._id}>{a.name} ({a.role})</option>
                 ))}
               </select>
             </div>
@@ -186,21 +172,14 @@ export default function TicketDetail() {
             <div className="ai-box">
               <strong>AI suggestion</strong>
               <p>
-                Category: <b>{ticket.aiCategory}</b> · Priority:{" "}
-                <b>{ticket.aiPriority}</b>
+                Category: <b>{ticket.aiCategory}</b> · Priority: <b>{ticket.aiPriority}</b>
               </p>
               {ticket.aiReason && <small>{ticket.aiReason}</small>}
-              {ticket.aiCategory === ticket.category &&
-              ticket.aiPriority === ticket.priority ? (
+              {ticket.aiCategory === ticket.category && ticket.aiPriority === ticket.priority ? (
                 <small>The ticket already matches this suggestion.</small>
               ) : (
                 <button
-                  onClick={() =>
-                    updateTicket({
-                      category: ticket.aiCategory,
-                      priority: ticket.aiPriority,
-                    })
-                  }
+                  onClick={() => updateTicket({ category: ticket.aiCategory, priority: ticket.aiPriority })}
                 >
                   Apply suggestion
                 </button>
@@ -215,14 +194,8 @@ export default function TicketDetail() {
         <div className="chat">
           {comments.length === 0 && <p className="empty">No messages yet.</p>}
           {comments.map((c) => (
-            <div
-              key={c._id}
-              className={`bubble ${c.sender._id === user.id ? "mine" : "theirs"}`}
-            >
-              <small>
-                {c.sender.name} ({c.sender.role}) ·{" "}
-                {new Date(c.createdAt).toLocaleString()}
-              </small>
+            <div key={c._id} className={`bubble ${c.sender._id === user.id ? "mine" : "theirs"}`}>
+              <small>{c.sender.name} ({c.sender.role}) · {new Date(c.createdAt).toLocaleString()}</small>
               <p>{c.message}</p>
             </div>
           ))}
@@ -235,8 +208,19 @@ export default function TicketDetail() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
           />
+          {isStaff && (
+            <button
+              type="button"
+              className="ai-button"
+              onClick={handleSuggestReply}
+              disabled={suggesting}
+            >
+              {suggesting ? "Thinking..." : "Suggest reply"}
+            </button>
+          )}
           <button type="submit">Send</button>
         </form>
+        {isStaff && <small className="muted">AI drafts can be wrong. Read and edit before sending.</small>}
       </div>
     </>
   );

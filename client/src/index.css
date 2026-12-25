@@ -123,3 +123,4 @@ button:disabled { background: #9ca3af; cursor: not-allowed; }
 }
 .ai-box p { margin: 0; }
 .ai-box small { color: #555; }
+.ai-button { background: #7c3aed; }
