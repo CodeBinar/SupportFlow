@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Ticket = require("../models/ticket.model");
 const User = require("../models/user.model");
 const aiService = require("../services/ai.service");
+const { deleteCache } = require("../services/cache.service");
 
 // runs after the response was sent, so the customer never waits for the AI
 async function runTriage(ticketId, title, description) {
@@ -28,9 +29,7 @@ async function createTicket(req, res) {
     const { title, description, category, priority } = req.body;
 
     if (!title || !description) {
-      return res
-        .status(400)
-        .json({ message: "Title and description are required" });
+      return res.status(400).json({ message: "Title and description are required" });
     }
 
     const ticket = await Ticket.create({
@@ -40,6 +39,8 @@ async function createTicket(req, res) {
       priority,
       createdBy: req.user.id,
     });
+
+    await deleteCache("dashboard:stats"); // the stats changed, so drop the cached copy
 
     res.status(201).json({ message: "Ticket created", ticket });
 
@@ -76,7 +77,7 @@ async function getTickets(req, res) {
     // build the filter step by step
     const filter = {};
 
-    // customers only see their own tickets (the permission rule stays)
+    // customers only see their own tickets
     if (req.user.role === "customer") {
       filter.createdBy = req.user.id;
     }
@@ -89,7 +90,7 @@ async function getTickets(req, res) {
       // escape special characters so the search text is treated as plain text
       const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       filter.$or = [
-        { title: { $regex: safeSearch, $options: "i" } }, // "i" = ignore upper/lower case
+        { title: { $regex: safeSearch, $options: "i" } },
         { description: { $regex: safeSearch, $options: "i" } },
       ];
     }
@@ -100,7 +101,7 @@ async function getTickets(req, res) {
         .populate("createdBy", "name email")
         .populate("assignedTo", "name email")
         .sort({ createdAt: -1 })
-        .skip((page - 1) * limit) // skip the tickets from earlier pages
+        .skip((page - 1) * limit)
         .limit(limit),
       Ticket.countDocuments(filter),
     ]);
@@ -118,12 +119,10 @@ async function getTickets(req, res) {
   }
 }
 
-// NEW: view one ticket
 async function getTicketById(req, res) {
   try {
     const { id } = req.params;
 
-    // stop early if the id is not a valid MongoDB id
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({ message: "Invalid ticket id" });
     }
@@ -137,10 +136,7 @@ async function getTicketById(req, res) {
     }
 
     // a customer can only open their own ticket
-    if (
-      req.user.role === "customer" &&
-      ticket.createdBy._id.toString() !== req.user.id
-    ) {
+    if (req.user.role === "customer" && ticket.createdBy._id.toString() !== req.user.id) {
       return res.status(403).json({ message: "You do not have permission" });
     }
 
@@ -150,7 +146,6 @@ async function getTicketById(req, res) {
   }
 }
 
-// NEW: agents and admins update status or assign the ticket
 async function updateTicket(req, res) {
   try {
     const { id } = req.params;
@@ -204,6 +199,8 @@ async function updateTicket(req, res) {
     }
 
     await ticket.save();
+
+    await deleteCache("dashboard:stats"); // the stats changed, so drop the cached copy
 
     // tell everyone watching this ticket
     const io = req.app.get("io");

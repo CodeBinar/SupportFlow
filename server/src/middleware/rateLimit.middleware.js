@@ -1,4 +1,5 @@
 const { rateLimit } = require("express-rate-limit");
+const RedisStore = require("../services/redisStore");
 
 // limits login attempts per IP address
 const loginLimiter = rateLimit({
@@ -7,6 +8,8 @@ const loginLimiter = rateLimit({
   skipSuccessfulRequests: true, // only failed logins count
   standardHeaders: true,
   legacyHeaders: false,
+  store: new RedisStore("rl:login:"),
+  passOnStoreError: true, // if Redis is down, let the request through instead of failing
   message: { message: "Too many login attempts. Try again in 15 minutes." },
 });
 
@@ -16,6 +19,8 @@ const aiLimiter = rateLimit({
   limit: 10, // 10 AI requests per minute
   standardHeaders: true,
   legacyHeaders: false,
+  store: new RedisStore("rl:ai:"),
+  passOnStoreError: true,
   message: { message: "Too many AI requests. Please wait a minute." },
 });
 
