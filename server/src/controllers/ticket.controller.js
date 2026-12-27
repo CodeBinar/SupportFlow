@@ -1,28 +1,8 @@
 const mongoose = require("mongoose");
 const Ticket = require("../models/ticket.model");
 const User = require("../models/user.model");
-const aiService = require("../services/ai.service");
 const { deleteCache } = require("../services/cache.service");
-
-// runs after the response was sent, so the customer never waits for the AI
-async function runTriage(ticketId, title, description) {
-  try {
-    const result = await aiService.triageTicket(title, description);
-    if (!result) {
-      console.log("AI triage skipped: AI_API_KEY is not set");
-      return;
-    }
-
-    await Ticket.findByIdAndUpdate(ticketId, {
-      aiCategory: result.category,
-      aiPriority: result.priority,
-      aiReason: result.reason,
-    });
-    console.log("AI triage saved:", result.category, result.priority);
-  } catch (error) {
-    console.error("AI triage failed:", error.message);
-  }
-}
+const { enqueueTriage } = require("../queues/triage.queue");
 
 async function createTicket(req, res) {
   try {
@@ -44,7 +24,12 @@ async function createTicket(req, res) {
 
     res.status(201).json({ message: "Ticket created", ticket });
 
-    runTriage(ticket._id, title, description); // no await on purpose
+    // add the AI triage to the queue (no await on purpose, the customer never waits for it)
+    enqueueTriage({
+      ticketId: ticket._id.toString(),
+      title: ticket.title,
+      description: ticket.description,
+    });
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
   }
