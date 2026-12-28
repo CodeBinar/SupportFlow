@@ -21,6 +21,8 @@ export default function Tickets() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const filtersActive = Boolean(search || status || priority);
+
   // runs on the first load and again whenever page, search, status or priority changes
   useEffect(() => {
     async function loadTickets() {
@@ -63,8 +65,22 @@ export default function Tickets() {
       <Navbar />
       <div className="page">
         <div className="page-header">
-          <h2>{user.role === "customer" ? "My tickets" : "All tickets"} ({total})</h2>
-          {user.role === "customer" && <Link to="/tickets/new" className="button">New ticket</Link>}
+          <div>
+            <h2>
+              {user.role === "customer" ? "My tickets" : "All tickets"} ({total}
+              )
+            </h2>
+            <p className="subtitle">
+              {user.role === "customer"
+                ? "Track your requests and talk to our team."
+                : "Review, assign and resolve customer requests."}
+            </p>
+          </div>
+          {user.role === "customer" && (
+            <Link to="/tickets/new" className="button">
+              New ticket
+            </Link>
+          )}
         </div>
 
         <div className="toolbar">
@@ -91,12 +107,38 @@ export default function Tickets() {
         </div>
 
         {error && <p className="error">{error}</p>}
-        {loading && <p>Loading...</p>}
-        {!loading && !error && tickets.length === 0 && <p>No tickets found.</p>}
+        {loading && <div className="spinner" />}
+
+        {!loading && !error && tickets.length === 0 && (
+          <div className="empty-state">
+            <div className="empty-icon">+</div>
+            <h3>
+              {filtersActive
+                ? "No tickets match your filters"
+                : "No tickets yet"}
+            </h3>
+            <p>
+              {filtersActive
+                ? "Try a different search or clear the filters."
+                : user.role === "customer"
+                  ? "When you need help, create a ticket and our team will reply here."
+                  : "New tickets from customers will show up here."}
+            </p>
+            {!filtersActive && user.role === "customer" && (
+              <Link to="/tickets/new" className="button">
+                Create your first ticket
+              </Link>
+            )}
+          </div>
+        )}
 
         <div className="ticket-list">
           {tickets.map((t) => (
-            <Link to={`/tickets/${t._id}`} key={t._id} className="ticket-row">
+            <Link
+              to={`/tickets/${t._id}`}
+              key={t._id}
+              className={`ticket-row accent-${t.priority}`}
+            >
               <div className="ticket-main">
                 <strong>{t.title}</strong>
                 <small>
@@ -105,17 +147,30 @@ export default function Tickets() {
                   {t.assignedTo && ` · assigned to ${t.assignedTo.name}`}
                 </small>
               </div>
-              <span className={`badge priority-${t.priority}`}>{t.priority}</span>
-              <span className={`badge status-${t.status}`}>{t.status.replace("_", " ")}</span>
+              <span className={`badge priority-${t.priority}`}>
+                {t.priority}
+              </span>
+              <span className={`badge status-${t.status}`}>
+                {t.status.replace("_", " ")}
+              </span>
             </Link>
           ))}
         </div>
 
         {totalPages > 1 && (
           <div className="pagination">
-            <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
-            <span>Page {page} of {totalPages}</span>
-            <button disabled={page === totalPages} onClick={() => setPage(page + 1)}>Next</button>
+            <button disabled={page === 1} onClick={() => setPage(page - 1)}>
+              Previous
+            </button>
+            <span>
+              Page {page} of {totalPages}
+            </span>
+            <button
+              disabled={page === totalPages}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </button>
           </div>
         )}
       </div>
