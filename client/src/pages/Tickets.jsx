@@ -4,6 +4,23 @@ import api from "../api";
 import { useAuth } from "../context/AuthContext";
 import Navbar from "../components/Navbar";
 
+const STATUS_TABS = [
+  { value: "", label: "All" },
+  { value: "open", label: "Open" },
+  { value: "in_progress", label: "In progress" },
+  { value: "resolved", label: "Resolved" },
+];
+
+// turns a date into "5 min ago", "3 hours ago", "2 days ago"
+function timeAgo(dateString) {
+  const seconds = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000);
+  if (seconds < 60) return "just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours ago`;
+  if (seconds < 7 * 86400) return `${Math.floor(seconds / 86400)} days ago`;
+  return new Date(dateString).toLocaleDateString();
+}
+
 export default function Tickets() {
   const { user } = useAuth();
 
@@ -50,8 +67,8 @@ export default function Tickets() {
     setPage(1); // a new search always starts from page 1
   }
 
-  function handleStatusChange(e) {
-    setStatus(e.target.value);
+  function chooseStatus(value) {
+    setStatus(value);
     setPage(1);
   }
 
@@ -66,21 +83,26 @@ export default function Tickets() {
       <div className="page">
         <div className="page-header">
           <div>
-            <h2>
-              {user.role === "customer" ? "My tickets" : "All tickets"} ({total}
-              )
-            </h2>
+            <h2>{user.role === "customer" ? "My tickets" : "All tickets"} ({total})</h2>
             <p className="subtitle">
               {user.role === "customer"
                 ? "Track your requests and talk to our team."
                 : "Review, assign and resolve customer requests."}
             </p>
           </div>
-          {user.role === "customer" && (
-            <Link to="/tickets/new" className="button">
-              New ticket
-            </Link>
-          )}
+          {user.role === "customer" && <Link to="/tickets/new" className="button">New ticket</Link>}
+        </div>
+
+        <div className="tabs">
+          {STATUS_TABS.map((tab) => (
+            <button
+              key={tab.value}
+              className={`tab ${status === tab.value ? "active" : ""}`}
+              onClick={() => chooseStatus(tab.value)}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         <div className="toolbar">
@@ -92,12 +114,6 @@ export default function Tickets() {
             />
             <button type="submit">Search</button>
           </form>
-          <select value={status} onChange={handleStatusChange}>
-            <option value="">All status</option>
-            <option value="open">Open</option>
-            <option value="in_progress">In progress</option>
-            <option value="resolved">Resolved</option>
-          </select>
           <select value={priority} onChange={handlePriorityChange}>
             <option value="">All priority</option>
             <option value="low">Low</option>
@@ -112,65 +128,45 @@ export default function Tickets() {
         {!loading && !error && tickets.length === 0 && (
           <div className="empty-state">
             <div className="empty-icon">+</div>
-            <h3>
-              {filtersActive
-                ? "No tickets match your filters"
-                : "No tickets yet"}
-            </h3>
+            <h3>{filtersActive ? "No tickets match your filters" : "No tickets yet"}</h3>
             <p>
               {filtersActive
                 ? "Try a different search or clear the filters."
                 : user.role === "customer"
-                  ? "When you need help, create a ticket and our team will reply here."
-                  : "New tickets from customers will show up here."}
+                ? "When you need help, create a ticket and our team will reply here."
+                : "New tickets from customers will show up here."}
             </p>
             {!filtersActive && user.role === "customer" && (
-              <Link to="/tickets/new" className="button">
-                Create your first ticket
-              </Link>
+              <Link to="/tickets/new" className="button">Create your first ticket</Link>
             )}
           </div>
         )}
 
         <div className="ticket-list">
           {tickets.map((t) => (
-            <Link
-              to={`/tickets/${t._id}`}
-              key={t._id}
-              className={`ticket-row accent-${t.priority}`}
-            >
+            <Link to={`/tickets/${t._id}`} key={t._id} className={`ticket-row accent-${t.priority}`}>
               <div className="ticket-main">
                 <strong>{t.title}</strong>
-                <small>
-                  {t.category} · {new Date(t.createdAt).toLocaleDateString()}
-                  {user.role !== "customer" && ` · by ${t.createdBy?.name}`}
-                  {t.assignedTo && ` · assigned to ${t.assignedTo.name}`}
-                </small>
+                <p className="ticket-desc">{t.description}</p>
+                <div className="ticket-tags">
+                  <span className="chip">{t.category}</span>
+                  {user.role !== "customer" && <span>by {t.createdBy?.name}</span>}
+                  {t.assignedTo && <span>assigned to {t.assignedTo.name}</span>}
+                  <span>{timeAgo(t.createdAt)}</span>
+                </div>
               </div>
-              <span className={`badge priority-${t.priority}`}>
-                {t.priority}
-              </span>
-              <span className={`badge status-${t.status}`}>
-                {t.status.replace("_", " ")}
-              </span>
+              <span className={`badge priority-${t.priority}`}>{t.priority}</span>
+              <span className={`badge status-${t.status}`}>{t.status.replace("_", " ")}</span>
+              <span className="chevron">&rsaquo;</span>
             </Link>
           ))}
         </div>
 
         {totalPages > 1 && (
           <div className="pagination">
-            <button disabled={page === 1} onClick={() => setPage(page - 1)}>
-              Previous
-            </button>
-            <span>
-              Page {page} of {totalPages}
-            </span>
-            <button
-              disabled={page === totalPages}
-              onClick={() => setPage(page + 1)}
-            >
-              Next
-            </button>
+            <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+            <span>Page {page} of {totalPages}</span>
+            <button disabled={page === totalPages} onClick={() => setPage(page + 1)}>Next</button>
           </div>
         )}
       </div>
